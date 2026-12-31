@@ -153,7 +153,7 @@
   "admin_commands_enabled": {
     "type": "bool",
     "description": "启用管理命令",
-    "hint": "管理员（AstrBot 管理员列表）可在私聊或群聊中发送：禁言 昵称 [分钟]、解禁 昵称、永久禁用 昵称、解除禁用 昵称。",
+    "hint": "管理员（AstrBot 管理员列表）可在私聊或群聊中发送：禁言 昵称 [分钟]、解禁 昵称、永久禁用 昵称、解除禁用 昵称。时长与昵称间须有空格，重名时请在目标群执行，操作影响该用户全部匿名身份。",
     "default": true
   },
   "mute_default_min": {

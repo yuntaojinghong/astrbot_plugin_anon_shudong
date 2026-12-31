@@ -3,6 +3,10 @@
 本文件记录 astrbot_plugin_anon_shudong（匿名树洞）的所有重要变更。
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [2.1.3] - 2026-12-31
+
+- 按当前群和完整昵称定位用户，避免同名、数字尾缀导致误封。私聊遇到歧义时拒绝操作。旧名单仅自动迁移唯一匹配，其他原记录保留供复核。
+
 ## [2.1.2] - 2026-10-03
 
 ### Changed

@@ -12,7 +12,7 @@
 [![Release](https://img.shields.io/github/v/release/yuntaojinghong/astrbot_plugin_anon_shudong?color=683986&label=release)](https://github.com/yuntaojinghong/astrbot_plugin_anon_shudong/releases)
 [![License](https://img.shields.io/badge/license-MIT-5FE3C8)](LICENSE)
 [![AstrBot](https://img.shields.io/badge/AstrBot-%3E%3D4.16%20%3C5-6A4BE0)](https://github.com/AstrBotDevs/AstrBot)
-[![Tests](https://img.shields.io/badge/tests-115%20passed-3fb950)](tests/test_logic.py)
+[![Tests](https://img.shields.io/badge/tests-116%20passed-3fb950)](tests/test_logic.py)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3572A5)](https://www.python.org/)
 
 [功能](#功能) · [安装](#安装) · [快速开始](#快速开始) · [配置](#配置面板) · [命令](#管理员命令) · [隐私](#数据与隐私) · [FAQ](#常见问题)
@@ -212,7 +212,9 @@ WebUI → 插件管理 → 「匿名树洞」→ 配置。表单由 `_conf_schem
 | `重置和谐词库` / `重置审查词库` / `重置昵称池` | 单独重置某一类词库 |
 
 示例：`禁言 番茄 60`（禁言「番茄」1 小时）、`永久禁用 草莓`。
-禁言/禁用按**匿名昵称**生效，管理名单永久保存。
+使用目标群中显示的完整昵称，时长前须有空格。例如 `禁言 番茄2 10` 会禁言“番茄2”十分钟。群内只匹配本群，私聊有重名时请改在目标群操作。处罚适用于定位到的用户在本平台的所有匿名身份，回执不显示真实账号。
+
+升级至 2.1.3 时，能唯一定位的旧名单自动迁移。旧记录中同名或无匹配的项目保留在原存储中，不自动执行。出现迁移提示时请管理员按群核对后重新设置。
 
 > **关于「每个群独立昵称」**：同一个人在不同群的昵称不同，所以请用**该群当前显示的昵称**执行命令
 > （昵称在同一个群内是唯一的，不会误伤别人）。
@@ -322,7 +324,7 @@ python scripts/build_release.py
 | `CHANGELOG.md` | 版本更新记录 |
 | `LICENSE` | MIT 许可证 |
 | `.gitignore` | Git 忽略规则 |
-| `tests/test_logic.py` | 离线逻辑测试（115 项） |
+| `tests/test_logic.py` | 离线逻辑测试（116 项） |
 | `scripts/build_release.py` | 打包脚本，产出可分发的 zip |
 | `docs/` | 项目主页（GitHub Pages），不参与打包 |
 | `.github/workflows/` | CI 与自动发版流程 |

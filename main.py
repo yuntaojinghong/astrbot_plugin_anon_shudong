@@ -29,7 +29,7 @@ from astrbot.api.message_components import File, Image, Plain
 from astrbot.api.star import Context, Star, register
 
 
-__version__ = "2.1.2"
+__version__ = "2.1.3"
 
 
 @dataclass
@@ -169,8 +169,27 @@ class AnonRelay(Star):
             self.sessions = dict(await self.get_kv_data("sessions", {}) or {})
             self.user_nicknames = dict(await self.get_kv_data("user_nicknames", {}) or {})
             self.counter = int(await self.get_kv_data("counter", 0) or 0)
-            self.muted = dict(await self.get_kv_data("muted", {}) or {})
-            self.banned = list(await self.get_kv_data("banned", []) or [])
+            sanctions = await self.get_kv_data("sanctions_v2", None)
+            if sanctions is None:
+                # 只迁移能唯一定位的旧昵称。同名或未分配记录保留在旧键中供管理员复核。
+                old_muted = dict(await self.get_kv_data("muted", {}) or {})
+                old_banned = list(await self.get_kv_data("banned", []) or [])
+                unresolved = 0
+                for name in set(old_muted) | set(old_banned):
+                    owners = self._owners(name)
+                    if len(owners) != 1:
+                        unresolved += 1
+                        continue
+                    owner = next(iter(owners))
+                    if name in old_muted:
+                        self.muted[owner] = max(self.muted.get(owner, 0), float(old_muted[name]))
+                    if name in old_banned and owner not in self.banned:
+                        self.banned.append(owner)
+                if unresolved:
+                    logger.warning("旧管理名单有 %s 个昵称无法唯一定位，已保留原记录，请按群复核并重新设置", unresolved)
+            else:
+                self.muted = dict(sanctions.get("muted", {}))
+                self.banned = list(sanctions.get("banned", []))
             raw_uw = await self.get_kv_data("uploaded_words", {}) or {}
             self.uploaded_words = {
                 k: list(v) for k, v in raw_uw.items()
@@ -198,8 +217,7 @@ class AnonRelay(Star):
             await self.put_kv_data("sessions", self.sessions)
             await self.put_kv_data("user_nicknames", self.user_nicknames)
             await self.put_kv_data("counter", self.counter)
-            await self.put_kv_data("muted", self.muted)
-            await self.put_kv_data("banned", self.banned)
+            await self.put_kv_data("sanctions_v2", {"muted": self.muted, "banned": self.banned})
             await self.put_kv_data("uploaded_words", self.uploaded_words)
         except Exception as e:
             logger.warning("保存会话数据失败: %s", e)
@@ -258,39 +276,59 @@ class AnonRelay(Star):
     # 管理命令（禁言 / 解禁 / 永久禁用 / 解除禁用）
     # ------------------------------------------------------------------ #
 
+    def _owners(self, nickname, group="", platform=""):
+        """昵称仅在目标群内唯一。返回内部键，永不把真实身份写入回执。"""
+        owners = set()
+        for key, name in self.user_nicknames.items():
+            if name != nickname:
+                continue
+            owner, _, scope = key.partition("|")
+            if platform and not owner.startswith(f"{platform}:"):
+                continue
+            if not group or scope == f"g:{group}":
+                owners.add(owner)
+        return owners
+
     async def _try_admin_command(self, event):
-        """识别管理命令。返回 (回复文本或 None, 是否已消费该消息)。"""
         text = event.get_message_str().strip()
-        # 命令词后必须紧跟空格/冒号/结尾，避免把「解禁后内容」这类消息误判为命令
-        m = re.match(r"^(禁言|解禁|永久禁用|解除禁用)(?=[\s:：]|$)\s*[:：]?\s*(\S+?)\s*(\d*)$", text)
+        m = re.fullmatch(r"(禁言|解禁|永久禁用|解除禁用)[\s:：]+(\S+)(?:\s+(\d+))?", text)
         if not m:
             return None, False
-        action, nickname, minutes = m.group(1), m.group(2), m.group(3)
+        action, nickname, minutes = m.groups()
         if not self._is_admin(event):
             return "⚠️ 你没有管理员权限，无法执行该操作。", True
+        if minutes and (action != "禁言" or len(minutes) > 8 or int(minutes) < 1):
+            return "⚠️ 仅禁言可指定时长，请用空格分隔昵称和正整数分钟数。", True
+        private = self._is_private_chat(event)
+        group = "" if private else self._get_group_id(event)
+        if not private and not group:
+            return "无法识别当前群，请在目标群重新操作。", True
+        owners = self._owners(nickname, group, event.get_platform_name())
+        if not owners:
+            return "未找到这个匿名身份，请核对目标群中显示的完整昵称。", True
+        if len(owners) != 1:
+            return "昵称有重名，未执行操作。请在目标群内使用完整昵称。", True
+        owner = next(iter(owners))
+        scope = f"群 {group}" if group else "私聊定位"
         if action == "禁言":
             mins = int(minutes) if minutes else (self._cfg_int("mute_default_min") or 30)
-            self.muted[nickname] = time.time() + mins * 60
-            await self._save_sessions()
-            return f"🔇 已禁言匿名身份「{nickname}」{mins} 分钟。", True
-        if action == "解禁":
-            if nickname in self.muted:
-                del self.muted[nickname]
-                await self._save_sessions()
-                return f"✅ 已解除「{nickname}」的禁言。", True
-            return f"「{nickname}」当前没有被禁言。", True
-        if action == "永久禁用":
-            if nickname not in self.banned:
-                self.banned.append(nickname)
-                await self._save_sessions()
-            return f"🚫 已永久禁用匿名身份「{nickname}」，其无法再开启匿名模式。", True
-        if action == "解除禁用":
-            if nickname in self.banned:
-                self.banned.remove(nickname)
-                await self._save_sessions()
-                return f"✅ 已解除「{nickname}」的永久禁用。", True
-            return f"「{nickname}」未被永久禁用。", True
-        return None, False
+            self.muted[owner] = time.time() + mins * 60
+            reply = f"🔇 已禁言匿名身份「{nickname}」{mins} 分钟。"
+        elif action == "解禁":
+            if self.muted.pop(owner, None) is None:
+                return f"「{nickname}」当前没有被禁言。", True
+            reply = f"✅ 已解除「{nickname}」的禁言。"
+        elif action == "永久禁用":
+            if owner not in self.banned:
+                self.banned.append(owner)
+            reply = f"🚫 已永久禁用匿名身份「{nickname}」。"
+        else:
+            if owner not in self.banned:
+                return f"「{nickname}」未被永久禁用。", True
+            self.banned.remove(owner)
+            reply = f"✅ 已解除「{nickname}」的永久禁用。"
+        await self._save_sessions()
+        return f"{reply}（{scope}，适用于该用户的全部匿名身份）", True
 
     @staticmethod
     def _is_admin(event):
@@ -501,15 +539,15 @@ class AnonRelay(Star):
         if self._is_user_banned(user_key):
             return "🚫 该匿名身份已被管理员永久禁用，无法开启匿名模式。", True
         nickname = self._nickname_for(user_key, self._scope_of(targets[0], private))
-        # 该昵称若已被管理员永久禁用，直接拒绝开启
-        if nickname in self.banned:
-            return "🚫 该匿名身份已被管理员永久禁用，无法开启匿名模式。", True
         self.sessions[key] = {
             "nickname": nickname,          # 主身份：单目标转述与回执展示用
             "nickname_scope": self._scope_of(targets[0], private),
             "started_at": time.time(),
             "last_active": time.time(),
         }
+        # 首次保存就持久化全部目标群昵称，重启后仍能正确定位。
+        for gid in targets[1:]:
+            self._nickname_for(user_key, self._scope_of(gid, False))
         await self._save_sessions()
         if self._cfg_bool("notify_group_on_start"):
             for i, gid in enumerate(targets):
@@ -658,21 +696,7 @@ class AnonRelay(Star):
         }
 
     def _is_user_banned(self, user_key):
-        """用户是否被永久禁用。
-
-        名单按昵称记录（管理员命令以昵称为目标），因此必须把该用户的**所有**
-        昵称都查一遍：只查当前昵称的话，被禁用者换个群拿到新昵称就能绕过。
-        """
-        if not self.banned:
-            return False
-        names = self._nicknames_of_user(user_key)
-        return any(n in self.banned for n in names) or bool(names & set(self.banned))
-
-    def _mute_until(self, names):
-        """返回这组昵称里最晚的禁言到期时间（未禁言返回 0）。"""
-        if not self.muted:
-            return 0.0
-        return max((float(self.muted.get(n, 0) or 0) for n in names), default=0.0)
+        return user_key in self.banned
 
     def _nickname_pool(self):
         uploaded = self.uploaded_words.get("nicknames")
@@ -848,17 +872,12 @@ class AnonRelay(Star):
         if not targets:
             return "⚠️ 目标群聊未配置，无法转述，请联系管理员。", True
 
-        # 禁言/永久禁用都按昵称记录，而昵称是分群的：
-        # 逐个目标算出该群会用到的昵称，再按昵称判断能否转述。
-        # 只要**任一**相关昵称被禁言就整体不转述（管理员禁言的是这个人）。
-        #
         # 主身份（开启会话时告知用户的那个昵称）必须用在主目标上：
         # 否则「你的匿名身份是番茄」和群里实际显示的昵称会对不上，
         # 管理员按告知的昵称禁言也就管不到这个人。
         primary = str(session.get("nickname") or "")
         primary_scope = str(session.get("nickname_scope") or "")
         ready = []
-        names = set()
         for gid in targets:
             scope = self._scope_of(gid, not private)
             # 主身份只在**它自己的身份域**里复用，保证「告知的昵称」与「群里显示的昵称」
@@ -867,11 +886,8 @@ class AnonRelay(Star):
                 name = primary
             else:
                 name = self._nickname_for(user_key, scope)
-            names.add(name)
             ready.append((gid, name))
-        names |= self._nicknames_of_user(user_key)
-
-        mute_until = self._mute_until(names)
+        mute_until = float(self.muted.get(user_key, 0) or 0)
         if mute_until > time.time():
             if not session.get("muted_notified"):
                 session["muted_notified"] = True

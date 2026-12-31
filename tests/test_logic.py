@@ -464,7 +464,7 @@ async def main():
     KV_STORE.clear()
     p31, ctx31 = make_plugin({"nicknames": "番茄", "target_group_ids": "123"})
     await collect(p31.on_message(FakeEvent("开启匿名模式", sender="uMute")))
-    rs = await collect(p31.on_message(FakeEvent("禁言 番茄 10", sender="admin1", role="admin", private=False, group="111")))
+    rs = await collect(p31.on_message(FakeEvent("禁言 番茄 10", sender="admin1", role="admin", private=False, group="123")))
     await check("禁言命令回复", len(rs) == 1 and "已禁言" in rs[0] and "番茄" in rs[0])
     rs1 = await collect(p31.on_message(FakeEvent("第一条", sender="uMute")))
     await check("禁言期间提示一次", len(rs1) == 1 and "禁言" in rs1[0])
@@ -473,16 +473,18 @@ async def main():
     await check("禁言后续静默", rs2 == [])
 
     # 32. 解禁后恢复转述
-    await collect(p31.on_message(FakeEvent("解禁 番茄", sender="admin1", role="admin", private=False, group="111")))
+    await collect(p31.on_message(FakeEvent("解禁 番茄", sender="admin1", role="admin", private=False, group="123")))
     await collect(p31.on_message(FakeEvent("恢复后的第一条消息", sender="uMute")))
     await check("解禁后恢复转述", any(s[0] == "qq:GroupMessage:123" for s in ctx31.sent))
 
     # 33. 永久禁用：无法再开启匿名模式
+    KV_STORE.clear()
     p33, _ = make_plugin({"nicknames": "草莓", "target_group_ids": "123"})
-    await collect(p33.on_message(FakeEvent("永久禁用 草莓", sender="admin1", role="admin", private=False, group="111")))
+    await collect(p33.on_message(FakeEvent("开启匿名模式", sender="uBan")))
+    await collect(p33.on_message(FakeEvent("永久禁用 草莓", sender="admin1", role="admin", private=False, group="123")))
     rs = await collect(p33.on_message(FakeEvent("开启匿名模式", sender="uBan")))
     await check("永久禁用拒绝开启", len(rs) == 1 and "永久禁用" in rs[0] and "p:qq:uBan" not in p33.sessions)
-    await collect(p33.on_message(FakeEvent("解除禁用 草莓", sender="admin1", role="admin", private=False, group="111")))
+    await collect(p33.on_message(FakeEvent("解除禁用 草莓", sender="admin1", role="admin", private=False, group="123")))
     rs = await collect(p33.on_message(FakeEvent("开启匿名模式", sender="uBan")))
     await check("解除禁用后恢复", len(rs) == 1 and "已开启" in rs[0] and "p:qq:uBan" in p33.sessions)
 
@@ -737,9 +739,11 @@ async def main():
     await check("禁用一个昵称后该用户整体被拒", len(rs) == 1 and "永久禁用" in rs[0], f"rs={rs}")
 
     # 61. 目标群去重：规则里写重了不会重复转述
+    KV_STORE.clear()
     p61, ctx61 = make_plugin({"target_group_ids": "123", "user_target_rules": "u61:123,123",
                               "auto_detect_groups": False})
     await collect(p61.on_message(FakeEvent("开启匿名模式", sender="u61")))
+    await check("去重用例已成功开启", "p:qq:u61" in p61.sessions)
     await collect(p61.on_message(FakeEvent("内容", sender="u61")))
     await check("目标群去重", len(ctx61.sent) == 1, f"sent={[s[0] for s in ctx61.sent]}")
 
