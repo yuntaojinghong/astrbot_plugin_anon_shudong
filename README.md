@@ -19,11 +19,17 @@
 
 </div>
 
+## v2.3.0 更新
+
+新增忆核匿名隔离接口和磐石状态联动，转述状态未加载时阻止记忆采集。新增林间动态面板与匿名路径演示。
+
+[忆核 · 记忆大脑](https://github.com/yuntaojinghong/astrbot_plugin_neural_memory) 可独立安装。在相同的 AstrBot 实例中启用新版插件后，联动自动生效。
+
 ## v2.2.0 更新
 
 新增匿名树洞面板，可查看转述路径、词库状态和存储健康，调整常用开关。仅展示汇总和示例，不展示真实账号、用户映射或私聊原文。串行读写插件存储，首次读取失败后重试，避免覆盖原有数据。兼容 OneBot 包装列表响应。
 
-[项目主页](https://yuntaojinghong.github.io/astrbot_plugin_anon_shudong/) · [详细指南](https://yuntaojinghong.github.io/astrbot_plugin_anon_shudong/guide.html) · [下载插件 ZIP](https://github.com/yuntaojinghong/astrbot_plugin_anon_shudong/releases/download/v2.2.0/astrbot_plugin_anon_shudong.zip) · [版本记录](https://github.com/yuntaojinghong/astrbot_plugin_anon_shudong/releases/tag/v2.2.0)
+[项目主页](https://yuntaojinghong.github.io/astrbot_plugin_anon_shudong/) · [详细指南](https://yuntaojinghong.github.io/astrbot_plugin_anon_shudong/guide.html) · [下载插件 ZIP](https://github.com/yuntaojinghong/astrbot_plugin_anon_shudong/releases/download/v2.3.0/astrbot_plugin_anon_shudong.zip) · [版本记录](https://github.com/yuntaojinghong/astrbot_plugin_anon_shudong/releases/tag/v2.3.0)
 
 ![匿名树洞控制台，模拟数据](docs/panel.png)
 

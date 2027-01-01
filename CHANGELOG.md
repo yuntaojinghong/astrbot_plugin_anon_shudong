@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.3.0
+
+新增忆核匿名隔离接口和磐石状态联动，转述状态未加载时阻止记忆采集。新增林间动态面板与匿名路径演示。
+
 本文件记录 astrbot_plugin_anon_shudong（匿名树洞）的所有重要变更。
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 

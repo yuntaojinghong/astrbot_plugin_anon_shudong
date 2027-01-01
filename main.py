@@ -30,7 +30,7 @@ from astrbot.api.message_components import File, Image, Plain
 from astrbot.api.star import Context, Star, register
 
 
-__version__ = "2.2.0"
+__version__ = "2.3.0"
 
 
 @dataclass
@@ -328,6 +328,26 @@ class AnonRelay(Star):
     # ------------------------------------------------------------------ #
     # 消息入口
     # ------------------------------------------------------------------ #
+
+    def is_memory_private(self, event):
+        """供本机插件只读查询。匿名状态未知时，先隔离，避免加载顺序造成泄露。"""
+        if not self._cfg_bool("enabled"):
+            return False
+        private = self._is_private_chat(event)
+        if not private and not self._cfg_bool("enable_group_mode"):
+            return False
+        if not self._kv_loaded:
+            return True
+        uid = self._user_key(event)
+        key = f"p:{uid}" if private else f"g:{uid}:{self._get_group_id(event)}"
+        text = event.get_message_str().strip()
+        return (key in self.sessions or self._contains_keyword(text, self._cfg("start_keywords"))
+                or self._contains_keyword(text, self._cfg("stop_keywords"))
+                or (private and not self._is_whitelisted(event)
+                    and (self._cfg_bool("auto_anon_private") or self._cfg_bool("silent_when_off"))))
+
+    def get_ecosystem_status(self):
+        return {"summary": "匿名会话与忆核隔离" if self._cfg_bool("enabled") else "转述已关闭"}
 
     @filter.regex(r"[\s\S]*")
     async def on_message(self, event: AstrMessageEvent):
@@ -1298,6 +1318,10 @@ class AnonRelay(Star):
 
     @staticmethod
     def _stop_event(event):
+        try:
+            event.set_extra("shudong.private", True)
+        except AttributeError:
+            pass
         try:
             event.stop_event()
         except Exception:
