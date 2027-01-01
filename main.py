@@ -17,6 +17,7 @@
 基于 AstrBot v4（Star API，>= 4.16）开发。
 """
 
+import asyncio
 import os
 import random
 import re
@@ -29,7 +30,7 @@ from astrbot.api.message_components import File, Image, Plain
 from astrbot.api.star import Context, Star, register
 
 
-__version__ = "2.1.3"
+__version__ = "2.2.0"
 
 
 @dataclass
@@ -76,6 +77,10 @@ class AnonRelayConfig:
 class AnonRelay(Star):
     def __init__(self, context: Context, config=None):
         super().__init__(context)
+        self._host_config = config
+        self._storage_lock = asyncio.Lock()
+        self._write_failed = False
+        self._unresolved = 0
         self.config = self._merge_config(config)
         self.plugin_id = getattr(self, "plugin_id", None) or "anon_relay"
         self.sessions = {}
@@ -162,7 +167,95 @@ class AnonRelay(Star):
     # 会话持久化（插件 KV 存储）
     # ------------------------------------------------------------------ #
 
+    async def initialize(self):
+        register_api = getattr(self.context, "register_web_api", None)
+        if not callable(register_api):
+            return
+        try:
+            from astrbot.api.web import error_response, json_response, request
+        except ImportError:
+            return
+
+        async def read_panel(*args, **kwargs):
+            await self._ensure_kv_loaded()
+            return json_response(self._panel_snapshot())
+
+        async def update_panel(*args, **kwargs):
+            try:
+                body = await request.json(default={})
+                self._apply_panel(body)
+            except ValueError as exc:
+                return error_response(str(exc), status_code=400)
+            except Exception:
+                logger.warning("树洞面板保存失败，已恢复原配置")
+                return error_response("保存失败，请检查配置目录是否可写", status_code=500)
+            return json_response(self._panel_snapshot())
+
+        # 限定为本插件的路径。兼容宿主重复添加插件名前缀的版本。
+        for count in (1, 2, 3):
+            path = "/astrbot_plugin_anon_shudong" * count + "/panel"
+            for method, handler in (("GET", read_panel), ("POST", update_panel)):
+                try:
+                    register_api(path, handler, [method], "匿名树洞面板")
+                except Exception as exc:
+                    logger.warning("树洞面板接口不可用: %s", type(exc).__name__)
+
+    _panel_keys = ("enabled", "ack_on_relay", "allow_image_relay", "censor_enabled",
+                   "review_enabled", "session_timeout_min", "max_msg_len")
+
+    def _panel_snapshot(self):
+        # 始终按白名单输出。禁止在网页暴露真实账号、映射表、词库内容和私聊原文。
+        now = time.time()
+        config = {k: self._cfg_int(k) if k in ("max_msg_len", "session_timeout_min")
+                  else self._cfg_bool(k) for k in self._panel_keys}
+        return {
+            "version": __version__, "config": config,
+            "writable": callable(getattr(self._host_config, "save_config", None)),
+            "healthy": self._kv_loaded and not self._write_failed,
+            "sessions": sum(not self._session_expired(k) for k in self.sessions),
+            "muted": sum(isinstance(t, (float, int)) and t > now for t in self.muted.values()),
+            "banned": len(self.banned), "unresolved": self._unresolved,
+            "targets": len(self._target_groups()),
+            "auto": self._cfg_bool("auto_detect_groups"),
+            "user_rules": len(self._parse_mapping_rules(self._cfg("user_target_rules"))),
+            "group_rules": len(self._parse_mapping_rules(self._cfg("group_target_rules"))),
+            "review_words": len(self._review_words()),
+            "bad_words": len(self._bad_words()),
+            "preview": self._build_relay_messages("青梨", "今天终于说出了心里话。", [], 500)[0][0].text,
+        }
+
+    def _apply_panel(self, changes):
+        host = self._host_config
+        if not isinstance(host, dict) or not callable(getattr(host, "save_config", None)):
+            raise ValueError("当前版本请在 AstrBot 插件配置中修改")
+        if not isinstance(changes, dict) or not changes or not set(changes) <= set(self._panel_keys):
+            raise ValueError("仅允许修改面板列出的开关和限制")
+        for key, val in changes.items():
+            if key in ("session_timeout_min", "max_msg_len"):
+                low, high = (0, 525600) if key == "session_timeout_min" else (1, 10000)
+                if type(val) is not int or not low <= val <= high:
+                    raise ValueError(f"请输入 {low} 至 {high} 之间的整数")
+            elif type(val) is not bool:
+                raise ValueError("开关需要布尔值")
+        previous = dict(host)
+        try:
+            host.update(changes)
+            if host.save_config() is False:
+                raise OSError("save_config returned False")
+        except Exception:
+            for key in changes:
+                if key in previous:
+                    host[key] = previous[key]
+                else:
+                    host.pop(key, None)
+            raise
+        self.config.update(changes)
+
     async def _ensure_kv_loaded(self):
+        async with self._storage_lock:
+            await self._load_locked()
+
+    async def _load_locked(self):
         if self._kv_loaded:
             return
         try:
@@ -185,9 +278,11 @@ class AnonRelay(Star):
                         self.muted[owner] = max(self.muted.get(owner, 0), float(old_muted[name]))
                     if name in old_banned and owner not in self.banned:
                         self.banned.append(owner)
+                self._unresolved = unresolved
                 if unresolved:
                     logger.warning("旧管理名单有 %s 个昵称无法唯一定位，已保留原记录，请按群复核并重新设置", unresolved)
             else:
+                self._unresolved = int(sanctions.get("unresolved", 0))
                 self.muted = dict(sanctions.get("muted", {}))
                 self.banned = list(sanctions.get("banned", []))
             raw_uw = await self.get_kv_data("uploaded_words", {}) or {}
@@ -197,7 +292,8 @@ class AnonRelay(Star):
             }
             self._rebuild_name_index()
         except Exception as e:
-            logger.warning("读取插件存储失败，本次运行会话数据仅保存在内存: %s", e)
+            logger.warning("读取插件存储失败，将在下次访问重试: %s", e)
+            return
         self._kv_loaded = True
 
     def _rebuild_name_index(self):
@@ -213,13 +309,20 @@ class AnonRelay(Star):
         self._name_index = index
 
     async def _save_sessions(self):
+        async with self._storage_lock:
+            if self._kv_loaded:
+                await self._save_locked()
+
+    async def _save_locked(self):
         try:
             await self.put_kv_data("sessions", self.sessions)
             await self.put_kv_data("user_nicknames", self.user_nicknames)
             await self.put_kv_data("counter", self.counter)
-            await self.put_kv_data("sanctions_v2", {"muted": self.muted, "banned": self.banned})
+            await self.put_kv_data("sanctions_v2", {"muted": self.muted, "banned": self.banned, "unresolved": self._unresolved})
             await self.put_kv_data("uploaded_words", self.uploaded_words)
+            self._write_failed = False
         except Exception as e:
+            self._write_failed = True
             logger.warning("保存会话数据失败: %s", e)
 
     # ------------------------------------------------------------------ #
@@ -231,6 +334,12 @@ class AnonRelay(Star):
         if not self._cfg_bool("enabled"):
             return
         await self._ensure_kv_loaded()
+        if not self._kv_loaded:
+            if self._is_private_chat(event) and not self._is_whitelisted(event):
+                self._stop_event(event)
+                self._block_default_llm(event)
+                yield event.plain_result("匿名存储暂时不可用，消息未转述，请稍后再试。")
+            return
         # 管理命令：禁言/解禁/永久禁用/解除禁用（仅管理员，私聊与群聊均可）
         if self._cfg_bool("admin_commands_enabled"):
             cmd_reply, cmd_consumed = await self._try_admin_command(event)
@@ -1094,7 +1203,16 @@ class AnonRelay(Star):
                 group_list = await client.call_action(action="get_group_list")
             except Exception:
                 return []
-        return [str(g.get("group_id")) for g in (group_list or [])]
+        return list(dict.fromkeys(str(g["group_id"]) for g in self._rows(group_list)
+                                  if g.get("group_id")))
+
+    @staticmethod
+    def _rows(response):
+        if isinstance(response, dict):
+            if response.get("status") == "failed" or response.get("retcode") not in (0, "0", None):
+                return []
+            response = response.get("data")
+        return [g for g in response if isinstance(g, dict)] if isinstance(response, list) else []
 
     async def _user_in_group(self, client, gid, user_id):
         try:
@@ -1106,7 +1224,7 @@ class AnonRelay(Star):
                 )
             except Exception:
                 return False
-        return any(str(m.get("user_id")) == str(user_id) for m in (members or []))
+        return any(str(m.get("user_id")) == str(user_id) for m in self._rows(members))
 
     # ------------------------------------------------------------------ #
     # 发送

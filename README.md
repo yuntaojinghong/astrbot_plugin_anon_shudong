@@ -19,6 +19,17 @@
 
 </div>
 
+## v2.2.0 更新
+
+新增匿名树洞面板，可查看转述路径、词库状态和存储健康，调整常用开关。仅展示汇总和示例，不展示真实账号、用户映射或私聊原文。串行读写插件存储，首次读取失败后重试，避免覆盖原有数据。兼容 OneBot 包装列表响应。
+
+[项目主页](https://yuntaojinghong.github.io/astrbot_plugin_anon_shudong/) · [详细指南](https://yuntaojinghong.github.io/astrbot_plugin_anon_shudong/guide.html) · [下载插件 ZIP](https://github.com/yuntaojinghong/astrbot_plugin_anon_shudong/releases/download/v2.2.0/astrbot_plugin_anon_shudong.zip) · [版本记录](https://github.com/yuntaojinghong/astrbot_plugin_anon_shudong/releases/tag/v2.2.0)
+
+![匿名树洞控制台，模拟数据](docs/panel.png)
+
+支持插件页面的 AstrBot 可在「树洞 · 匿名转述」中调整开关、空闲到期时间和单段字数。原有映射与词库仍通过插件配置维护。内容保护只审核文字，转述前请注意图片和文字可能包含身份线索。旧名单数字仅表示迁移时无法唯一匹配的记录。
+
+
 ---
 
 ## 这是什么
@@ -329,7 +340,7 @@ python scripts/build_release.py
 | `docs/` | 项目主页（GitHub Pages），不参与打包 |
 | `.github/workflows/` | CI 与自动发版流程 |
 
-AstrBot 运行时只需要三个文件：`main.py`、`metadata.yaml`、`_conf_schema.json`（外加可选的 `logo.png`）。
+AstrBot 运行时只需要三个文件：`main.py`、`metadata.yaml`、`_conf_schema.json`。如需使用控制台，请保留发行包里的 pages 目录和 logo.png。
 
 ## 支持作者
 

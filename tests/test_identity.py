@@ -30,6 +30,71 @@ class IdentityTests(unittest.IsolatedAsyncioTestCase):
         await self.message("admin", "永久禁用 " + nickname, role="admin",
                            private=False, group="111")
 
+    async def test_panel_privacy_and_rollback(self):
+        await self.prepare("222")
+        class Config(dict):
+            def save_config(self):
+                if self.get("enabled") is False:
+                    raise OSError("read-only")
+
+        host = Config(enabled=True)
+        self.plugin._host_config = host
+        snap = self.plugin._panel_snapshot()
+        self.assertEqual(snap["user_rules"], 2)
+        self.assertNotIn("111", str(snap))
+        self.assertNotIn("222", str(snap))
+        self.assertNotIn("nicknames", snap["config"])
+        self.plugin._apply_panel({"max_msg_len": 400})
+        self.assertEqual(self.plugin._cfg_int("max_msg_len"), 400)
+        with self.assertRaises(ValueError):
+            self.plugin._apply_panel({"user_target_rules": "a:333"})
+        with self.assertRaises(OSError):
+            self.plugin._apply_panel({"enabled": False})
+        self.assertTrue(host["enabled"] and self.plugin._cfg_bool("enabled"))
+
+    async def test_dashboard_routes(self):
+        import sys
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, patch
+
+        class Config(dict):
+            def save_config(self):
+                self.saved = True
+
+        await self.prepare("222")
+        cfg = self.plugin._host_config = Config()
+        routes = {}
+        def register(path, endpoint, methods, desc):
+            routes[path, methods[0]] = endpoint
+
+        self.context.register_web_api = register
+        web = SimpleNamespace(
+            request=SimpleNamespace(json=AsyncMock(return_value={"allow_image_relay": False})),
+            json_response=lambda x: x, error_response=lambda x, status_code: {"error": x})
+        with patch.dict(sys.modules, {"astrbot.api.web": web}):
+            await self.plugin.initialize()
+        for n in (1, 2):
+            url = "/astrbot_plugin_anon_shudong" * n + "/panel"
+            data = await routes[url, "GET"]()
+            self.assertEqual(data["sessions"], 2)
+            self.assertNotIn("111", str(data))
+        data = await routes[url, "POST"]()
+        self.assertTrue(cfg.saved)
+        self.assertFalse(data["config"]["allow_image_relay"])
+
+    async def test_retry_kv(self):
+        from unittest.mock import AsyncMock
+        self.plugin, _ = stub["make_plugin"]({})
+        original = self.plugin.get_kv_data
+        self.plugin.get_kv_data = AsyncMock(side_effect=OSError())
+        self.plugin.put_kv_data = AsyncMock()
+        await self.plugin._ensure_kv_loaded()
+        await self.plugin._save_sessions()
+        self.plugin.put_kv_data.assert_not_called()
+        self.plugin.get_kv_data = original
+        await self.plugin._ensure_kv_loaded()
+        self.assertTrue(self.plugin._kv_loaded)
+
     async def test_02_same_name_in_separate_groups(self):
         await self.prepare("222")
         await self.ban("番茄")

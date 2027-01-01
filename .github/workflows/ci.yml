@@ -78,6 +78,9 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: 检查树洞控制台脚本
+        run: node --check pages/dashboard/app.js
+
       - name: 构建分发压缩包
         run: python -X utf8 scripts/build_release.py
 
@@ -90,6 +93,9 @@ jobs:
               "astrbot_plugin_anon_shudong/metadata.yaml",
               "astrbot_plugin_anon_shudong/_conf_schema.json",
               "astrbot_plugin_anon_shudong/logo.png",
+              "astrbot_plugin_anon_shudong/pages/dashboard/index.html",
+              "astrbot_plugin_anon_shudong/pages/dashboard/app.js",
+              "astrbot_plugin_anon_shudong/pages/dashboard/style.css",
           }
           names = set(zipfile.ZipFile("dist/astrbot_plugin_anon_shudong.zip").namelist())
           missing = required - names

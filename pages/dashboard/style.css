@@ -1,0 +1,87 @@
+
+
+/* 控制台 · 明暗主题和小窗布局 */
+:root, html[data-theme="light"] {
+  --paper:#f4f6fa; --surface:#fff; --edge:#dce2eb; --ink:#182236; --muted:#56647b;
+  --key:#08765e; --wash:color-mix(in srgb,var(--key) 8%,var(--surface)); --on-key:#fff;
+  --radius:15px; --radius-sm:9px; --bg:var(--paper); --panel:var(--surface); --bg-card:var(--surface);
+  --line:var(--edge); --border:var(--edge); --fg:var(--ink); --fg-2:var(--muted); --fg-3:var(--muted);
+  --fg-faint:var(--muted); --fg-dim:var(--muted); --accent:var(--key); --acc:var(--key);
+  --accent-dim:var(--wash); --accent-soft:var(--wash); --accent-fg:var(--on-key);
+}
+html[data-theme="dark"] {
+  color-scheme:dark; --paper:#0b111c; --surface:#131c2c; --edge:#29364c; --ink:#f1f5ff;
+  --muted:#a5b5cc; --key:#52dfb2; --on-key:#0d1625;
+  --bg-soft:#101926; --bg-card-2:#1c283b; --panel-hover:#1a283f; --panel-2:#1c283b;
+}
+:where(button,input,select,textarea) {font:inherit}
+:where(button,a,[tabindex],input,textarea,select):focus-visible {outline:3px solid var(--key);outline-offset:2px}
+[hidden] {display:none!important}
+.brand h1,.brand-text h1 {font-size:20px;letter-spacing:.02em;font-weight:740}
+.brand small,.brand p,.titles .sub {color:var(--muted);font-size:12px}
+.brand-mark,.brand .sigil,.brand .logo,.brand img {background:none;width:44px;height:44px;flex:0 0 44px;box-shadow:none;padding:0;border:0;border-radius:0}
+.brand .sigil:before,.brand .sigil:after {display:none}
+.brand .sigil img,.brand-mark img {display:block;width:100%;height:100%}
+button {min-height:38px}
+.btn.primary {background:var(--key);border-color:transparent;color:var(--on-key)}
+.topbar {flex-wrap:wrap;height:auto;gap:12px;background:var(--surface);border:1px solid var(--edge);padding:14px 18px;border-radius:18px;justify-content:space-between}
+.topbar-right,.topbar-actions {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.stat-card,.stat,.tile,.metrics>div {border:1px solid var(--edge);background:var(--surface);padding:16px 18px;border-radius:15px;min-width:0}
+.stat-card:first-child,.stat:first-child,.tile:first-child,.metrics>div:first-child {color:var(--key);background:var(--wash);border-color:color-mix(in srgb,var(--key) 28%,var(--edge))}
+.stat-card:first-child .stat-value,.tile:first-child .tile-value,.stat:first-child .v {color:var(--key)}
+.stat .v,.stat-value,.tile-value,.metrics strong {font-size:clamp(24px,2.6vw,32px);font-weight:680;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.stat-label,.stat .k,.tile-label {font-size:13px;font-weight:550;color:var(--muted)}
+.tabs {gap:4px;overflow:auto;scrollbar-width:thin;padding:5px;border:1px solid var(--edge);background:var(--surface);border-radius:14px}
+.tabs .tab {flex-shrink:0;border:0;border-radius:10px;min-height:39px;padding:8px 15px;color:var(--muted)}
+.tabs .tab.active {color:var(--key);background:var(--wash);font-weight:650;box-shadow:none}
+.tabs .tab:after {display:none}
+@media(max-width:720px){
+  .topbar {position:static;padding:12px;gap:10px}
+  .brand h1,.brand-text h1 {font-size:18px}
+  .topbar-right,.topbar-actions {width:100%;justify-content:flex-start;gap:4px}
+  .topbar .btn {font-size:13px;padding:7px 10px}
+  .stat-card,.stat,.tile,.metrics>div {padding:12px;border-radius:12px}
+  .btn {min-height:39px}
+  .tabs {flex-wrap:wrap}
+  .tabs .tab {padding:7px 11px}
+  .panel-head,.field,.inline {min-width:0;flex-wrap:wrap}
+  input:not([type=checkbox]),textarea,select {max-width:100%}
+  p,.sub,.alert,.session-name {overflow-wrap:anywhere}
+}
+
+* {box-sizing:border-box}
+body {font:14px/1.6 system-ui,"Microsoft Yahei",sans-serif;color:var(--ink);background:var(--paper);margin:0 auto;max-width:1160px;padding:20px}
+h1,h2,p {margin:0}
+h2 {font-size:17px;display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px}
+small,.help {font-size:12px;color:var(--muted);font-weight:400}
+.brand,.actions,.topbar,.chat,label {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#status {color:var(--key);font-weight:600}
+button,input {font:inherit}
+button {background:var(--surface);color:var(--ink);padding:8px 16px;border:1px solid var(--edge);border-radius:10px;cursor:pointer}
+button:disabled {opacity:.55;cursor:default}
+button.primary {background:var(--key);color:var(--on-key)}
+#feedback {padding:12px;border-radius:10px;background:var(--wash);color:var(--key);margin-top:14px}
+#feedback:empty {display:none}
+#feedback.warn {background:#fff0ce;color:#824606}
+.metrics,.work,.stack {display:grid;gap:16px;align-items:start}
+.metrics {grid-template-columns:repeat(4,1fr);color:var(--muted);margin:16px 0}
+.metrics strong {display:block;color:var(--ink)}
+.metrics>div:first-child strong {color:var(--key)}
+.work {grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+article,form {background:var(--surface);border:1px solid var(--edge);padding:22px;border-radius:18px}
+.chat {padding:22px 0;align-items:flex-start;flex-wrap:nowrap}
+.chat span {background:var(--key);color:var(--on-key);border-radius:50%;width:34px;line-height:34px;text-align:center;flex:none}
+.chat p {border-radius:0 14px 14px;padding:14px;background:var(--wash);white-space:pre-wrap;overflow-wrap:anywhere}
+ol {list-style:decimal-leading-zero;padding-left:26px;line-height:2.35}
+li::marker {color:var(--key);font-weight:700}
+article>p,#checks p {color:var(--muted);margin-top:10px}
+fieldset {border:0;margin:12px 0;padding:0;min-width:0}
+label {justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--edge);cursor:pointer}
+label small {display:block}
+input[type=checkbox] {appearance:none;cursor:pointer;position:relative;width:40px;height:23px;border-radius:24px;background:var(--muted);margin:0}
+input[type=checkbox]:checked {background:var(--key)}
+input[type=checkbox]:after {content:"";position:absolute;inset:3px auto auto 3px;background:white;width:17px;height:17px;border-radius:50%}
+input[type=checkbox]:checked:after {left:20px;background:var(--on-key)}
+input[type=number] {width:90px;background:var(--paper);color:var(--ink);padding:6px;border-radius:8px;border:1px solid var(--edge)}
+form .actions {justify-content:flex-end;margin-top:18px}
+@media(max-width:760px){body {padding:10px}.work {grid-template-columns:1fr}.metrics {grid-template-columns:1fr 1fr;gap:8px}.stack {display:contents}form {grid-row:2}article,form {padding:16px}}
