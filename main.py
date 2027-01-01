@@ -19,6 +19,9 @@
 
 import asyncio
 import os
+import json
+import tempfile
+from pathlib import Path
 import random
 import re
 import time
@@ -30,7 +33,7 @@ from astrbot.api.message_components import File, Image, Plain
 from astrbot.api.star import Context, Star, register
 
 
-__version__ = "2.3.0"
+__version__ = "2.4.0"
 
 
 @dataclass
@@ -191,14 +194,113 @@ class AnonRelay(Star):
                 return error_response("保存失败，请检查配置目录是否可写", status_code=500)
             return json_response(self._panel_snapshot())
 
-        # 限定为本插件的路径。兼容宿主重复添加插件名前缀的版本。
+        async def read_settings(*args, **kwargs):
+            await self._ensure_kv_loaded()
+            return json_response(self._settings_snapshot())
+
+        async def update_settings(*args, **kwargs):
+            try:
+                self._apply_settings(await request.json(default={}))
+                return json_response(self._panel_snapshot())
+            except ValueError as exc:
+                return error_response(str(exc), status_code=400)
+            except Exception:
+                return error_response("保存失败，请检查配置和词库目录写入权限", status_code=500)
+
+        # 普通概览只返回计数。管理员打开设置时再获取规则，不包含会话和昵称绑定。
         for count in (1, 2, 3):
-            path = "/astrbot_plugin_anon_shudong" * count + "/panel"
-            for method, handler in (("GET", read_panel), ("POST", update_panel)):
+            for name, get, post in (("panel", read_panel, update_panel),
+                                    ("settings", read_settings, update_settings)):
+                path = "/astrbot_plugin_anon_shudong" * count + "/" + name
+                for method, handler in (("GET", get), ("POST", post)):
+                    try:
+                        register_api(path, handler, [method], "匿名树洞面板")
+                    except Exception as exc:
+                        logger.warning("树洞面板接口不可用: %s", type(exc).__name__)
+
+    @staticmethod
+    def _schema():
+        return json.loads(Path(__file__).with_name("_conf_schema.json").read_text(encoding="utf8"))
+
+    def _settings_snapshot(self):
+        fields = {}
+        for key, spec in self._schema().items():
+            kind = spec["type"]
+            value = self._cfg(key)
+            if kind == "file":
+                value = len(self._config_file_paths(key))
+            elif kind == "bool":
+                value = self._cfg_bool(key)
+            elif kind == "int":
+                value = self._cfg_int(key)
+            fields[key] = dict(label=spec["description"], tip=spec.get("hint", ""), kind=kind,
+                               value=value, override=bool(self.uploaded_words.get(key.removesuffix("_file"))))
+        return {"fields": fields}
+
+    @staticmethod
+    def _settings_ranges():
+        return {"max_images": (1, 100), "mute_default_min": (1, 525600),
+                "max_msg_len": (1, 10000), "session_timeout_min": (0, 525600)}
+
+    def _file_root(self):
+        from astrbot.core.utils.astrbot_path import get_astrbot_plugin_data_path
+        return Path(get_astrbot_plugin_data_path()) / self.plugin_name
+
+    def _apply_settings(self, changes):
+        schema = self._schema()
+        if not isinstance(changes, dict) or not changes or not changes.keys() <= schema.keys():
+            raise ValueError("请选择有效设置")
+        patch = dict(changes)
+        uploads = {}
+        for key, value in changes.items():
+            kind = schema[key]["type"]
+            if kind == "file":
+                # Never accept a path or filename from the browser.
+                if value is None:
+                    patch[key] = []
+                elif (isinstance(value, dict) and set(value) == {"text"}
+                      and isinstance(value["text"], str) and "\x00" not in value["text"]
+                      and value["text"].strip() and len(value["text"].encode()) <= 512 * 1024):
+                    uploads[key] = value["text"]
+                else:
+                    raise ValueError("请上传非空 TXT 词库，转换为 UTF-8 后最多 512 KB")
+            elif kind == "int":
+                low, high = self._settings_ranges()[key]
+                if type(value) is not int or not low <= value <= high:
+                    raise ValueError(f"{schema[key]['description']} 需为 {low} 至 {high} 的整数")
+            elif kind == "bool":
+                if type(value) is not bool:
+                    raise ValueError("开关值无效")
+            elif kind != "string" or not isinstance(value, str) or len(value) > 65536 or "\x00" in value:
+                raise ValueError("文本无效或过长")
+        created = []
+        old = [Path(p) for k in patch if schema[k]["type"] == "file" for p in self._config_file_paths(k)]
+        try:
+            for key, content in uploads.items():
+                directory = self._file_root() / "files"
+                directory.mkdir(parents=True, exist_ok=True)
+                if not directory.resolve().is_relative_to(self._file_root().resolve()):
+                    raise ValueError("词库目录无效")
+                with tempfile.NamedTemporaryFile(mode="w", encoding="utf8", dir=directory,
+                                                 prefix="shudong-ui-", suffix=".txt", delete=False) as f:
+                    created.append(Path(f.name))
+                    f.write(content)
+                if not self._read_words_from_file(f.name):
+                    raise ValueError("词库没有可用的词条")
+                patch[key] = ["files/" + created[-1].name]
+            self._commit_settings(patch)
+        except Exception:
+            for path in created:
+                path.unlink(missing_ok=True)
+            raise
+        self._file_words_cache.clear()
+        for path in old:
+            if re.fullmatch(r"shudong-ui-[a-z0-9_]{8}\.txt", path.name):
                 try:
-                    register_api(path, handler, [method], "匿名树洞面板")
-                except Exception as exc:
-                    logger.warning("树洞面板接口不可用: %s", type(exc).__name__)
+                    if not any(str(path) in self._config_file_paths(k) for k in schema if k.endswith("_file")):
+                        path.unlink(missing_ok=True)
+                except OSError:
+                    logger.warning("旧版面板词库清理失败")
 
     _panel_keys = ("enabled", "ack_on_relay", "allow_image_relay", "censor_enabled",
                    "review_enabled", "session_timeout_min", "max_msg_len")
@@ -227,7 +329,7 @@ class AnonRelay(Star):
     def _apply_panel(self, changes):
         host = self._host_config
         if not isinstance(host, dict) or not callable(getattr(host, "save_config", None)):
-            raise ValueError("当前版本请在 AstrBot 插件配置中修改")
+            raise ValueError("当前宿主未提供可写配置")
         if not isinstance(changes, dict) or not changes or not set(changes) <= set(self._panel_keys):
             raise ValueError("仅允许修改面板列出的开关和限制")
         for key, val in changes.items():
@@ -237,6 +339,12 @@ class AnonRelay(Star):
                     raise ValueError(f"请输入 {low} 至 {high} 之间的整数")
             elif type(val) is not bool:
                 raise ValueError("开关需要布尔值")
+        self._commit_settings(changes)
+
+    def _commit_settings(self, changes):
+        host = self._host_config
+        if not isinstance(host, dict) or not callable(getattr(host, "save_config", None)):
+            raise ValueError("当前宿主未提供可写配置，请检查插件版本和权限")
         previous = dict(host)
         try:
             host.update(changes)
@@ -585,13 +693,15 @@ class AnonRelay(Star):
         if raw is None:
             return []
         words = []
+        seen = set()
         for line in raw.splitlines():
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
             for part in re.split(r"[,，、;；\s]+", line):
                 p = part.strip()
-                if p and p not in words:
+                if p and p not in seen:
+                    seen.add(p)
                     words.append(p)
         return words
 
@@ -853,18 +963,17 @@ class AnonRelay(Star):
         if isinstance(v, str):
             v = [v]
         try:
-            from astrbot.core.utils.astrbot_path import get_astrbot_plugin_data_path
-            root = os.path.join(get_astrbot_plugin_data_path(), self.plugin_name)
+            root = self._file_root()
         except Exception:
-            root = ""
+            return []
         paths = []
         for item in v:
             rel = str(item or "").strip().replace("\\", "/")
             if not rel.startswith("files/"):
                 continue
-            p = os.path.join(root, rel) if root else rel
-            if os.path.isfile(p):
-                paths.append(p)
+            p = root / rel
+            if ".." not in Path(rel).parts and p.resolve().is_relative_to(root.resolve()) and p.is_file():
+                paths.append(str(p))
         return paths
 
     def _words_from_config_files(self, key):

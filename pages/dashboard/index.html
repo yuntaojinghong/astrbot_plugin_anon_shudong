@@ -10,7 +10,7 @@
 <body>
 <header class="topbar">
   <div class="brand"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20width%3D%22256%22%20height%3D%22256%22%3E%0A%3Cdefs%3E%3ClinearGradient%20id%3D%22ground%22%20x1%3D%22.22%22%20x2%3D%22.72%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2321b885%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2306352d%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22126%22%20height%3D%22126%22%20rx%3D%2232%22%20fill%3D%22url%28%23ground%29%22%2F%3E%0A%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%22122%22%20height%3D%22122%22%20rx%3D%2230%22%20stroke%3D%22%2352dfb2%22%20stroke-opacity%3D%22.35%22%20stroke-width%3D%222%22%20fill%3D%22none%22%2F%3E%0A%3Cg%20transform%3D%22translate%286.4%206.4%29%20scale%28.9%29%22%3E%3Cpath%20fill%3D%22%23c4ffd3%22%20d%3D%22M61%2040C52%2018%2035%2022%2027%2023Q30%2048%2061%2040%22%2F%3E%0A%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M65%2039Q64%2013%2099%2014Q94%2039%2065%2039M64%2042c27%200%2043%2013%2043%2033s-19%2032-44%2032q-6%200-10-1l-22%209%204-16Q21%2090%2021%2075c0-20%2017-33%2043-33%22%2F%3E%0A%3Cpath%20fill%3D%22%23085a48%22%20d%3D%22M44%2091V73a20%2020%200%200%201%2040%200v18Q65%2098%2044%2091%22%2F%3E%0A%3Cpath%20fill%3D%22%238cefc0%22%20d%3D%22m64%2059%203%209%209%203-9%203-3%2010-3-10-9-3%209-3z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" width="44" alt=""><div><h1>匿名树洞</h1><small>转述管理　<span id="version"></span></small></div></div>
-  <div class="actions"><span id="status">连接中</span><button id="reload">刷新</button></div>
+  <div class="actions"><span id="status">连接中</span><button id="reload">刷新</button><button class="primary" type="button" id="openPrefs" disabled>全部设置</button></div>
 </header>
 <main>
   <p role="status" id="feedback">正在读取匿名服务状态…</p>
@@ -31,19 +31,28 @@
       <article class="relay-card">
         <h2>群内效果 <small>虚构示例 · 不会发送</small></h2>
         <div class="chat"><span>树</span><p id="example"></p></div>
-        <small>面板不显示真实账号、身份映射或私聊原文。</small>
+        <small>概览不展示账号或私聊原文。修改转述规则请打开顶部的「全部设置」。</small>
       </article>
       <article><h2>私聊转述顺序</h2><ol id="route"></ol><p id="groups"></p></article>
       <article><h2>内容保护</h2><div id="checks"></div></article>
     </section>
     <form id="settings">
-      <h2>转述设置 <small id="saved"></small></h2>
+      <div class="prefTitle"><h2>常用设置 <small id="saved"></small></h2></div>
       <fieldset id="fields" disabled></fieldset>
-      <p class="help">群映射、词库与格式模板请在 AstrBot 的插件配置中维护。已开启的会话沿用原目标。</p>
+      <p class="help">修改转述目标后，新会话才会使用新规则。</p>
       <div class="actions"><button type="reset" disabled>撤销修改</button><button type="submit" class="primary" disabled>保存设置</button></div>
     </form>
   </div>
 </main>
+<dialog id="prefs" aria-labelledby="prefHeading">
+  <form id="prefForm" autocomplete="off" novalidate>
+    <div class="prefTitle"><h2 id="prefHeading">树洞设置</h2><button type="button" id="prefExit" aria-label="关闭设置">关闭</button></div>
+    <p>含群号、私聊规则和词库，请勿在共享屏幕时打开。</p>
+    <input type="search" id="prefFind" placeholder="搜索设置，如映射、图片、禁言" aria-label="搜索设置">
+    <div id="prefList"></div>
+    <div class="prefTitle"><span id="prefNote" role="status"></span><button type="submit" id="prefSave" class="primary" disabled>保存修改</button></div>
+  </form>
+</dialog>
 <script type="module" src="./app.js"></script>
 <script src="./scene.js"></script>
 </body></html>

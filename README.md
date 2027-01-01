@@ -19,6 +19,10 @@
 
 </div>
 
+## v2.4.0 更新
+
+在树洞 WebUI 打开「全部设置」即可搜索和修改全部 34 项，包括转述映射、私聊白名单、格式和 TXT 词库。概览只显示规则数量，打开完整设置时才加载规则。修改目标只影响新会话。聊天上传的词库仍优先，管理员可用「重置词库」恢复面板设置。
+
 ## v2.3.0 更新
 
 新增忆核匿名隔离接口和磐石状态联动，转述状态未加载时阻止记忆采集。新增林间动态面板与匿名路径演示。
@@ -29,11 +33,11 @@
 
 新增匿名树洞面板，可查看转述路径、词库状态和存储健康，调整常用开关。仅展示汇总和示例，不展示真实账号、用户映射或私聊原文。串行读写插件存储，首次读取失败后重试，避免覆盖原有数据。兼容 OneBot 包装列表响应。
 
-[项目主页](https://yuntaojinghong.github.io/astrbot_plugin_anon_shudong/) · [详细指南](https://yuntaojinghong.github.io/astrbot_plugin_anon_shudong/guide.html) · [下载插件 ZIP](https://github.com/yuntaojinghong/astrbot_plugin_anon_shudong/releases/download/v2.3.0/astrbot_plugin_anon_shudong.zip) · [版本记录](https://github.com/yuntaojinghong/astrbot_plugin_anon_shudong/releases/tag/v2.3.0)
+[项目主页](https://yuntaojinghong.github.io/astrbot_plugin_anon_shudong/) · [详细指南](https://yuntaojinghong.github.io/astrbot_plugin_anon_shudong/guide.html) · [下载插件 ZIP](https://github.com/yuntaojinghong/astrbot_plugin_anon_shudong/releases/download/v2.4.0/astrbot_plugin_anon_shudong.zip) · [版本记录](https://github.com/yuntaojinghong/astrbot_plugin_anon_shudong/releases/tag/v2.4.0)
 
 ![匿名树洞控制台，模拟数据](docs/panel.png)
 
-支持插件页面的 AstrBot 可在「树洞 · 匿名转述」中调整开关、空闲到期时间和单段字数。原有映射与词库仍通过插件配置维护。内容保护只审核文字，转述前请注意图片和文字可能包含身份线索。旧名单数字仅表示迁移时无法唯一匹配的记录。
+支持插件页面的 AstrBot 可在「树洞 · 匿名转述」中调整开关、空闲到期时间和单段字数。映射与词库可在「全部设置」维护。内容保护只审核文字，转述前请注意图片和文字可能包含身份线索。旧名单数字仅表示迁移时无法唯一匹配的记录。
 
 
 ---
@@ -95,7 +99,7 @@
    （zip 文件名需保持为 `astrbot_plugin_anon_shudong.zip`，AstrBot 以 zip 文件名作为插件目录名）
 2. WebUI → 插件管理 → 安装插件 → 上传该 zip
 3. 在插件管理中**重载插件**
-4. 进入插件**配置面板**填写「目标群号」，保存后再次重载插件生效
+4. 打开树洞面板的**全部设置**，填写转述目标并保存
 
 **方式二：从 GitHub 仓库安装**
 

@@ -44,7 +44,7 @@
   },
   "target_group_ids": {
     "type": "string",
-    "description": "私聊转述目标群（必填）",
+    "description": "默认转述目标群",
     "hint": "私聊会话转述到的群聊；同时作为群聊模式未匹配映射规则时的统一兜底目标。多个群号用英文逗号分隔，如 123456789,987654321。QQ/OneBot 填群号数字；Telegram 填 chat id（可能为负数）。",
     "default": ""
   },

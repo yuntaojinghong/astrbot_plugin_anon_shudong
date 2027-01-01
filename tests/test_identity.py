@@ -82,6 +82,46 @@ class IdentityTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(cfg.saved)
         self.assertFalse(data["config"]["allow_image_relay"])
 
+        route = url.replace("/panel", "/settings")
+        settings = await routes[route, "GET"]()
+        self.assertEqual(set(settings["fields"]), set(self.plugin._default_config()))
+        self.assertIn("111", settings["fields"]["user_target_rules"]["value"])
+        web.request.json.return_value = {"user_target_rules": "a:333", "max_images": 2}
+        result = await routes[route, "POST"]()
+        self.assertNotIn("333", str(result))
+        self.assertEqual(cfg["user_target_rules"], "a:333")
+        self.assertEqual(self.plugin._cfg_int("max_images"), 2)
+
+    async def test_word_upload_and_save_failure(self):
+        import tempfile
+        from pathlib import Path
+
+        class Config(dict):
+            fail = False
+            def save_config(self):
+                return not self.fail
+
+        await self.prepare("222")
+        cfg = self.plugin._host_config = Config()
+        with tempfile.TemporaryDirectory() as temp:
+            self.plugin._file_root = lambda: Path(temp)
+            save = self.plugin._apply_settings
+            for bad in ({"bad_words_file": "../x"}, {"unknown": 1}, {"max_images": True},
+                        {"review_words_file": {"text": "# comment"}}):
+                with self.assertRaises(ValueError):
+                    save(bad)
+            save({"bad_words_file": {"text": "test, example"}})
+            self.assertEqual(self.plugin._words_from_config_files("bad_words_file"), ["test","example"])
+            cfg.fail = True
+            with self.assertRaises(OSError):
+                save({"bad_words_file": {"text": "changed"}, "enabled": False})
+            self.assertEqual(len(list(Path(temp).rglob("*.txt"))), 1)
+            self.assertTrue(self.plugin._cfg_bool("enabled"))
+            self.assertNotIn("enabled", cfg)
+            cfg.fail = False
+            save({"bad_words_file": None})
+            self.assertFalse(list(Path(temp).rglob("*.txt")))
+
     async def test_retry_kv(self):
         from unittest.mock import AsyncMock
         self.plugin, _ = stub["make_plugin"]({})
